@@ -136,6 +136,16 @@ target_compile_definitions(luau_experiment PRIVATE
 set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT luau_experiment)
 set_target_properties(luau_experiment PROPERTIES
     VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-    VS_DEBUGGER_COMMAND_ARGUMENTS "${BYTECODE_DIR}/main.luauc"
+    VS_DEBUGGER_COMMAND_ARGUMENTS "--benchmark 50 ${BYTECODE_DIR}/benchmark.luauc"
+)
+
+# Custom target to run comparative benchmark between .luau source and .luauc bytecode
+add_custom_target(run_benchmark
+    COMMAND luau_experiment --benchmark 100 "${CMAKE_CURRENT_SOURCE_DIR}/scripts/benchmark.luau"
+    COMMAND luau_experiment --benchmark 100 "${BYTECODE_DIR}/benchmark.luauc"
+    DEPENDS luau_experiment compile_luau_scripts
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    COMMENT "Running performance benchmark harness (.luau vs .luauc)..."
+    VERBATIM
 )
 

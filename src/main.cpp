@@ -30,15 +30,50 @@ static std::string readFile(const fs::path& path) {
     return content;
 }
 
+#include <chrono>
+#include <iomanip>
+
 int main(int argc, char* argv[]) {
     if (argc < 2) {
-        std::cerr << "Usage: " << argv[0] << " <path-to-.luau-or-.luauc-file>" << std::endl;
+        std::cerr << "Usage: " << argv[0] << " [--benchmark [iterations] | -b [iterations]] <path-to-.luau-or-.luauc-file>" << std::endl;
         return 1;
     }
 
-    fs::path inputPath = argv[1];
+    bool benchmarkMode = false;
+    int benchmarkIterations = 1;
+    fs::path inputPath;
+
+    for (int i = 1; i < argc; ++i) {
+        std::string arg = argv[i];
+        if (arg == "--benchmark" || arg == "-b") {
+            benchmarkMode = true;
+            if (i + 1 < argc && argv[i + 1][0] != '-') {
+                try {
+                    int iters = std::stoi(argv[i + 1]);
+                    if (iters > 0) {
+                        benchmarkIterations = iters;
+                        ++i;
+                    }
+                } catch (...) {
+                    // Not a number, will be treated as path
+                }
+            }
+        } else {
+            inputPath = arg;
+        }
+    }
+
+    if (inputPath.empty()) {
+        std::cerr << "Error: No input script specified." << std::endl;
+        return 1;
+    }
+
+    using Clock = std::chrono::high_resolution_clock;
+    using DurationUs = std::chrono::duration<double, std::micro>;
+    using DurationMs = std::chrono::duration<double, std::milli>;
 
     // 1. Read file content from disk
+    auto t_read_start = Clock::now();
     std::string fileContent;
     try {
         fileContent = readFile(inputPath);
@@ -46,91 +81,140 @@ int main(int argc, char* argv[]) {
         std::cerr << "File error: " << ex.what() << std::endl;
         return 1;
     }
+    auto t_read_end = Clock::now();
+    double readTimeMs = DurationMs(t_read_end - t_read_start).count();
 
-    std::string bytecode;
     std::string extension = inputPath.extension().string();
+    bool isBytecode = (extension == ".luauc");
 
-    // 2. Check if file is source (.luau / .lua) or precompiled bytecode (.luauc)
-    if (extension == ".luauc") {
-        bytecode = std::move(fileContent);
-        std::cout << "Loaded precompiled bytecode (" << bytecode.size() << " bytes) from: " << inputPath.string() << std::endl;
-    } else {
-        // Compile source code to bytecode on-the-fly using build-configuration settings
-        Luau::CompileOptions options = {};
+    Luau::CompileOptions compileOptions = {};
 #ifdef LUAU_RUNTIME_OPT_LEVEL
-        options.optimizationLevel = LUAU_RUNTIME_OPT_LEVEL;
+    compileOptions.optimizationLevel = LUAU_RUNTIME_OPT_LEVEL;
 #else
-        options.optimizationLevel = 1;
+    compileOptions.optimizationLevel = 1;
 #endif
 
 #ifdef LUAU_RUNTIME_DBG_LEVEL
-        options.debugLevel = LUAU_RUNTIME_DBG_LEVEL;
+    compileOptions.debugLevel = LUAU_RUNTIME_DBG_LEVEL;
 #else
-        options.debugLevel = 1;
+    compileOptions.debugLevel = 1;
 #endif
 
 #ifdef LUAU_RUNTIME_TYPE_INFO_LEVEL
-        options.typeInfoLevel = LUAU_RUNTIME_TYPE_INFO_LEVEL;
+    compileOptions.typeInfoLevel = LUAU_RUNTIME_TYPE_INFO_LEVEL;
 #else
-        options.typeInfoLevel = 0;
+    compileOptions.typeInfoLevel = 0;
 #endif
 
-        std::cout << "Compiling source file (" << fileContent.size() << " bytes) from: " << inputPath.string()
-                  << " [Optimization: " << options.optimizationLevel
-                  << ", Debug: " << options.debugLevel
-                  << ", TypeInfo: " << options.typeInfoLevel << "]" << std::endl;
+    double totalCompileTimeMs = 0.0;
+    double totalLoadTimeMs = 0.0;
+    double totalExecTimeMs = 0.0;
 
-        bytecode = Luau::compile(fileContent, options);
-    }
+    std::string lastResultString;
 
-    // 3. Initialize Luau VM state
-    lua_State* L = luaL_newstate();
-    luaL_openlibs(L);
+    for (int iter = 0; iter < benchmarkIterations; ++iter) {
+        std::string bytecode;
 
-    // Register custom C++ `readline(prompt)` function in the global environment
-    auto host_readline = [](lua_State* state) -> int {
-        if (lua_gettop(state) >= 1 && lua_isstring(state, 1)) {
-            std::cout << lua_tostring(state, 1);
-            std::cout.flush();
-        }
-        std::string line;
-        if (std::getline(std::cin, line)) {
-            lua_pushlstring(state, line.data(), line.size());
+        if (isBytecode) {
+            bytecode = fileContent;
         } else {
-            lua_pushnil(state);
+            auto t_comp_start = Clock::now();
+            bytecode = Luau::compile(fileContent, compileOptions);
+            auto t_comp_end = Clock::now();
+            totalCompileTimeMs += DurationMs(t_comp_end - t_comp_start).count();
         }
-        return 1;
-    };
-    lua_pushcfunction(L, host_readline, "readline");
-    lua_setglobal(L, "readline");
 
-    // 4. Load and execute bytecode in VM
-    std::string chunkName = "=" + inputPath.filename().string();
-    if (luau_load(L, chunkName.c_str(), bytecode.data(), bytecode.size(), 0) == 0) {
-        if (lua_pcall(L, 0, 1, 0) == 0) {
-            if (!lua_isnil(L, -1)) {
-                if (lua_isnumber(L, -1)) {
-                    std::cout << "Script returned: " << lua_tonumber(L, -1) << std::endl;
-                } else if (lua_isstring(L, -1)) {
-                    std::cout << "Script returned: " << lua_tostring(L, -1) << std::endl;
-                } else if (lua_isboolean(L, -1)) {
-                    std::cout << "Script returned: " << (lua_toboolean(L, -1) ? "true" : "false") << std::endl;
-                }
+        // Initialize Luau VM state
+        lua_State* L = luaL_newstate();
+        luaL_openlibs(L);
+
+        auto host_readline = [](lua_State* state) -> int {
+            if (lua_gettop(state) >= 1 && lua_isstring(state, 1)) {
+                std::cout << lua_tostring(state, 1);
+                std::cout.flush();
             }
+            std::string line;
+            if (std::getline(std::cin, line)) {
+                lua_pushlstring(state, line.data(), line.size());
+            } else {
+                lua_pushnil(state);
+            }
+            return 1;
+        };
+        lua_pushcfunction(L, host_readline, "readline");
+        lua_setglobal(L, "readline");
+
+        // Load bytecode into VM
+        std::string chunkName = "=" + inputPath.filename().string();
+        auto t_load_start = Clock::now();
+        int loadStatus = luau_load(L, chunkName.c_str(), bytecode.data(), bytecode.size(), 0);
+        auto t_load_end = Clock::now();
+        totalLoadTimeMs += DurationMs(t_load_end - t_load_start).count();
+
+        if (loadStatus != 0) {
+            std::cerr << "Load error: " << lua_tostring(L, -1) << std::endl;
             lua_pop(L, 1);
-        } else {
+            lua_close(L);
+            return 1;
+        }
+
+        // Execute bytecode in VM
+        auto t_exec_start = Clock::now();
+        int pcallStatus = lua_pcall(L, 0, 1, 0);
+        auto t_exec_end = Clock::now();
+        totalExecTimeMs += DurationMs(t_exec_end - t_exec_start).count();
+
+        if (pcallStatus != 0) {
             std::cerr << "Runtime error: " << lua_tostring(L, -1) << std::endl;
             lua_pop(L, 1);
             lua_close(L);
             return 1;
         }
-    } else {
-        std::cerr << "Load error: " << lua_tostring(L, -1) << std::endl;
+
+        if (iter == 0) {
+            if (!lua_isnil(L, -1)) {
+                if (lua_isnumber(L, -1)) {
+                    lastResultString = std::to_string(lua_tonumber(L, -1));
+                } else if (lua_isstring(L, -1)) {
+                    lastResultString = lua_tostring(L, -1);
+                } else if (lua_isboolean(L, -1)) {
+                    lastResultString = lua_toboolean(L, -1) ? "true" : "false";
+                }
+            }
+        }
         lua_pop(L, 1);
         lua_close(L);
-        return 1;
     }
 
-    lua_close(L);
+    if (benchmarkMode) {
+        double avgCompileMs = totalCompileTimeMs / benchmarkIterations;
+        double avgLoadMs = totalLoadTimeMs / benchmarkIterations;
+        double avgExecMs = totalExecTimeMs / benchmarkIterations;
+        double avgTotalPipelineMs = avgCompileMs + avgLoadMs + avgExecMs;
+
+        std::cout << std::fixed << std::setprecision(4);
+        std::cout << "\n=================================================================" << std::endl;
+        std::cout << "  BENCHMARK REPORT: " << inputPath.filename().string() << std::endl;
+        std::cout << "  Format: " << (isBytecode ? "Precompiled Bytecode (.luauc)" : "Raw Source (.luau)") << std::endl;
+        std::cout << "  Iterations: " << benchmarkIterations << std::endl;
+        std::cout << "=================================================================" << std::endl;
+        std::cout << "  File Read Time:           " << std::setw(10) << readTimeMs << " ms" << std::endl;
+        if (!isBytecode) {
+            std::cout << "  Bytecode Compile Time:    " << std::setw(10) << avgCompileMs << " ms (avg)" << std::endl;
+        }
+        std::cout << "  VM Bytecode Load Time:    " << std::setw(10) << avgLoadMs << " ms (avg)" << std::endl;
+        std::cout << "  VM Execution Time:        " << std::setw(10) << avgExecMs << " ms (avg)" << std::endl;
+        std::cout << "-----------------------------------------------------------------" << std::endl;
+        std::cout << "  Total VM Pipeline Time:   " << std::setw(10) << avgTotalPipelineMs << " ms (avg)" << std::endl;
+        std::cout << "=================================================================" << std::endl;
+        if (!lastResultString.empty()) {
+            std::cout << "  Script Result: " << lastResultString << std::endl;
+        }
+    } else {
+        if (!lastResultString.empty()) {
+            std::cout << "Script returned: " << lastResultString << std::endl;
+        }
+    }
+
     return 0;
 }
