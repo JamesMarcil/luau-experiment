@@ -68,6 +68,23 @@ int main(int argc, char* argv[]) {
     lua_State* L = luaL_newstate();
     luaL_openlibs(L);
 
+    // Register custom C++ `readline(prompt)` function in the global environment
+    auto host_readline = [](lua_State* state) -> int {
+        if (lua_gettop(state) >= 1 && lua_isstring(state, 1)) {
+            std::cout << lua_tostring(state, 1);
+            std::cout.flush();
+        }
+        std::string line;
+        if (std::getline(std::cin, line)) {
+            lua_pushlstring(state, line.data(), line.size());
+        } else {
+            lua_pushnil(state);
+        }
+        return 1;
+    };
+    lua_pushcfunction(L, host_readline, "readline");
+    lua_setglobal(L, "readline");
+
     // 4. Load and execute bytecode in VM
     std::string chunkName = "=" + inputPath.filename().string();
     if (luau_load(L, chunkName.c_str(), bytecode.data(), bytecode.size(), 0) == 0) {

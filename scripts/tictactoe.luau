@@ -1,7 +1,10 @@
 --!strict
 -- ============================================================================
--- Tic-Tac-Toe Game with Minimax / Strategic AI in Luau
+-- Tic-Tac-Toe Game with Interactive Player Input & Minimax AI
 -- ============================================================================
+
+-- Cast _G.readline injected by C++ host
+local readline: (prompt: string?) -> string? = (_G :: any).readline
 
 type Player = "X" | "O"
 type Cell = Player | " "
@@ -116,28 +119,49 @@ function AI.getBestMove(board: Board, aiPlayer: Player): number
     return bestMove
 end
 
+-- Prompt Player 1 for cell move (1-9) via standard input
+local function getHumanMove(board: Board): number
+    while true do
+        local input = if readline then readline("Player 'X', choose your move (1-9): ") else nil
+        if not input or input == "" then
+            print("No input received. Exiting game.")
+            return 0
+        end
+
+        local move = tonumber(input)
+        if not move or move < 1 or move > 9 or math.floor(move) ~= move then
+            print("Invalid input! Please enter a whole number between 1 and 9.")
+        elseif board[move] ~= " " then
+            print(string.format("Cell %d is already occupied! Choose an empty cell.", move))
+        else
+            return move
+        end
+    end
+end
+
 -- ============================================================================
--- Game Simulation & Demo
+-- Interactive Game Loop
 -- ============================================================================
 
-local function simulateGame()
-    print("========================================")
-    print("  Tic-Tac-Toe: AI ('O') vs Player ('X') ")
-    print("========================================")
+local function playGame()
+    print("==================================================")
+    print("  Interactive Tic-Tac-Toe: Player ('X') vs AI ('O')")
+    print("  Board cells are indexed 1 (top-left) to 9 (bottom-right)")
+    print("==================================================")
 
     local board = BoardUtil.new()
     local currentPlayer: Player = "X"
-
-    -- Preset scripted moves for Player X to demonstrate responsive AI defense
-    local playerMoves = { 5, 1, 6, 8 }
-    local moveIndex = 1
 
     BoardUtil.display(board)
 
     while true do
         local winner = BoardUtil.checkWinner(board)
         if winner then
-            print(string.format("🎉 Player '%s' wins the match!", winner))
+            if winner == "X" then
+                print("🎉 Congratulations! Player 'X' wins!")
+            else
+                print("🤖 AI ('O') wins the game!")
+            end
             break
         end
 
@@ -147,20 +171,16 @@ local function simulateGame()
         end
 
         if currentPlayer == "X" then
-            local move: number
-            if moveIndex <= #playerMoves and board[playerMoves[moveIndex]] == " " then
-                move = playerMoves[moveIndex]
-                moveIndex += 1
-            else
-                local available = BoardUtil.getAvailableMoves(board)
-                move = available[1]
+            local move = getHumanMove(board)
+            if move == 0 then
+                break
             end
             board[move] = "X"
-            print(string.format("Player 'X' chooses cell %d:", move))
+            print(string.format("\n-> Player 'X' placed on cell %d", move))
         else
             local aiMove = AI.getBestMove(board, "O")
             board[aiMove] = "O"
-            print(string.format("AI ('O') chooses optimal cell %d:", aiMove))
+            print(string.format("\n-> AI ('O') placed on cell %d", aiMove))
         end
 
         BoardUtil.display(board)
@@ -168,5 +188,5 @@ local function simulateGame()
     end
 end
 
-simulateGame()
+playGame()
 return 0
