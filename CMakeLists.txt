@@ -61,10 +61,6 @@ target_include_directories(luau_experiment PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
-target_compile_definitions(luau_experiment PRIVATE
-    DEFAULT_BYTECODE_PATH="${BYTECODE_OUTPUT}"
-)
-
 target_link_libraries(luau_experiment PRIVATE
     Luau.VM
     Luau.Compiler
@@ -73,5 +69,6 @@ target_link_libraries(luau_experiment PRIVATE
 set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT luau_experiment)
 set_target_properties(luau_experiment PROPERTIES
     VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    VS_DEBUGGER_COMMAND_ARGUMENTS "${BYTECODE_OUTPUT}"
 )
 

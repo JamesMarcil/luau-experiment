@@ -21,16 +21,12 @@ static std::string readBinaryFile(const fs::path& path) {
 }
 
 int main(int argc, char* argv[]) {
-    fs::path bytecodePath;
-#ifdef DEFAULT_BYTECODE_PATH
-    bytecodePath = DEFAULT_BYTECODE_PATH;
-#else
-    bytecodePath = "main.luauc";
-#endif
-
-    if (argc > 1) {
-        bytecodePath = argv[1];
+    if (argc < 2) {
+        std::cerr << "Usage: " << argv[0] << " <path-to-script-or-bytecode>" << std::endl;
+        return 1;
     }
+
+    fs::path bytecodePath = argv[1];
 
     // 1. Read precompiled Luau bytecode
     std::string bytecode;
