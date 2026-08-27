@@ -10,41 +10,66 @@
 
 namespace fs = std::filesystem;
 
-static std::string readBinaryFile(const fs::path& path) {
+static std::string readFile(const fs::path& path) {
     std::ifstream file(path, std::ios::in | std::ios::binary);
     if (!file) {
         throw std::runtime_error("Could not open file: " + path.string());
     }
     std::ostringstream ss;
     ss << file.rdbuf();
-    return ss.str();
+    std::string content = ss.str();
+
+    // Strip UTF-8 BOM if present (0xEF, 0xBB, 0xBF)
+    if (content.size() >= 3 &&
+        static_cast<unsigned char>(content[0]) == 0xEF &&
+        static_cast<unsigned char>(content[1]) == 0xBB &&
+        static_cast<unsigned char>(content[2]) == 0xBF) {
+        content = content.substr(3);
+    }
+
+    return content;
 }
 
 int main(int argc, char* argv[]) {
     if (argc < 2) {
-        std::cerr << "Usage: " << argv[0] << " <path-to-script-or-bytecode>" << std::endl;
+        std::cerr << "Usage: " << argv[0] << " <path-to-.luau-or-.luauc-file>" << std::endl;
         return 1;
     }
 
-    fs::path bytecodePath = argv[1];
+    fs::path inputPath = argv[1];
 
-    // 1. Read precompiled Luau bytecode
-    std::string bytecode;
+    // 1. Read file content from disk
+    std::string fileContent;
     try {
-        bytecode = readBinaryFile(bytecodePath);
+        fileContent = readFile(inputPath);
     } catch (const std::exception& ex) {
         std::cerr << "File error: " << ex.what() << std::endl;
         return 1;
     }
 
-    std::cout << "Loaded bytecode (" << bytecode.size() << " bytes) from: " << bytecodePath.string() << std::endl;
+    std::string bytecode;
+    std::string extension = inputPath.extension().string();
 
-    // 2. Initialize Luau VM state
+    // 2. Check if file is source (.luau / .lua) or precompiled bytecode (.luauc)
+    if (extension == ".luauc") {
+        bytecode = std::move(fileContent);
+        std::cout << "Loaded precompiled bytecode (" << bytecode.size() << " bytes) from: " << inputPath.string() << std::endl;
+    } else {
+        // Compile source code to bytecode on-the-fly
+        std::cout << "Compiling source file (" << fileContent.size() << " bytes) from: " << inputPath.string() << std::endl;
+        Luau::CompileOptions options = {};
+        options.optimizationLevel = 1;
+        options.debugLevel = 2;
+        options.typeInfoLevel = 1;
+        bytecode = Luau::compile(fileContent, options);
+    }
+
+    // 3. Initialize Luau VM state
     lua_State* L = luaL_newstate();
     luaL_openlibs(L);
 
-    // 3. Load and execute precompiled bytecode directly in VM
-    std::string chunkName = "=" + bytecodePath.filename().string();
+    // 4. Load and execute bytecode in VM
+    std::string chunkName = "=" + inputPath.filename().string();
     if (luau_load(L, chunkName.c_str(), bytecode.data(), bytecode.size(), 0) == 0) {
         if (lua_pcall(L, 0, 1, 0) == 0) {
             if (!lua_isnil(L, -1)) {
