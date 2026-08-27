@@ -73,25 +73,34 @@ add_custom_target(check_luau_types
     VERBATIM
 )
 
-# Path for compiled bytecode output
-set(BYTECODE_OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/main.luauc")
+# Directory for compiled bytecode output
+set(BYTECODE_DIR "${CMAKE_CURRENT_BINARY_DIR}/scripts")
+file(MAKE_DIRECTORY "${BYTECODE_DIR}")
 
-# Custom command to compile scripts/main.luau using luau_compile into bytecode
-add_custom_command(
-    OUTPUT "${BYTECODE_OUTPUT}"
-    COMMAND luau_compile --binary "${CMAKE_CURRENT_SOURCE_DIR}/scripts/main.luau" > "${BYTECODE_OUTPUT}"
-    DEPENDS luau_compile "${CMAKE_CURRENT_SOURCE_DIR}/scripts/main.luau"
-    VERBATIM
-    COMMENT "Compiling scripts/main.luau to bytecode..."
-)
+set(ALL_BYTECODE_OUTPUTS "")
+
+# Custom commands to compile each script in scripts/ into bytecode
+foreach(SCRIPT_FILE ${LUAU_SCRIPTS})
+    get_filename_component(SCRIPT_NAME_WE ${SCRIPT_FILE} NAME_WE)
+    set(OUTPUT_BYTECODE "${BYTECODE_DIR}/${SCRIPT_NAME_WE}.luauc")
+    list(APPEND ALL_BYTECODE_OUTPUTS "${OUTPUT_BYTECODE}")
+
+    add_custom_command(
+        OUTPUT "${OUTPUT_BYTECODE}"
+        COMMAND luau_compile --binary "${SCRIPT_FILE}" > "${OUTPUT_BYTECODE}"
+        DEPENDS luau_compile "${SCRIPT_FILE}"
+        VERBATIM
+        COMMENT "Compiling ${SCRIPT_FILE} to ${OUTPUT_BYTECODE}..."
+    )
+endforeach()
 
 add_custom_target(compile_luau_scripts
-    DEPENDS "${BYTECODE_OUTPUT}"
+    DEPENDS ${ALL_BYTECODE_OUTPUTS}
 )
 
 add_executable(luau_experiment
     src/main.cpp
-    "${BYTECODE_OUTPUT}"
+    ${ALL_BYTECODE_OUTPUTS}
 )
 
 add_dependencies(luau_experiment compile_luau_scripts)
@@ -108,6 +117,6 @@ target_link_libraries(luau_experiment PRIVATE
 set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT luau_experiment)
 set_target_properties(luau_experiment PROPERTIES
     VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-    VS_DEBUGGER_COMMAND_ARGUMENTS "${BYTECODE_OUTPUT}"
+    VS_DEBUGGER_COMMAND_ARGUMENTS "${BYTECODE_DIR}/main.luauc"
 )
 
