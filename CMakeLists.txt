@@ -125,6 +125,14 @@ target_link_libraries(luau_experiment PRIVATE
     Luau.Compiler
 )
 
+target_compile_definitions(luau_experiment PRIVATE
+    $<$<CONFIG:Debug>:LUAU_RUNTIME_OPT_LEVEL=1>
+    $<$<CONFIG:Debug>:LUAU_RUNTIME_DBG_LEVEL=2>
+    $<$<NOT:$<CONFIG:Debug>>:LUAU_RUNTIME_OPT_LEVEL=2>
+    $<$<NOT:$<CONFIG:Debug>>:LUAU_RUNTIME_DBG_LEVEL=1>
+    LUAU_RUNTIME_TYPE_INFO_LEVEL=1
+)
+
 set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT luau_experiment)
 set_target_properties(luau_experiment PROPERTIES
     VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"

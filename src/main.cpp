@@ -55,12 +55,31 @@ int main(int argc, char* argv[]) {
         bytecode = std::move(fileContent);
         std::cout << "Loaded precompiled bytecode (" << bytecode.size() << " bytes) from: " << inputPath.string() << std::endl;
     } else {
-        // Compile source code to bytecode on-the-fly
-        std::cout << "Compiling source file (" << fileContent.size() << " bytes) from: " << inputPath.string() << std::endl;
+        // Compile source code to bytecode on-the-fly using build-configuration settings
         Luau::CompileOptions options = {};
+#ifdef LUAU_RUNTIME_OPT_LEVEL
+        options.optimizationLevel = LUAU_RUNTIME_OPT_LEVEL;
+#else
         options.optimizationLevel = 1;
-        options.debugLevel = 2;
-        options.typeInfoLevel = 1;
+#endif
+
+#ifdef LUAU_RUNTIME_DBG_LEVEL
+        options.debugLevel = LUAU_RUNTIME_DBG_LEVEL;
+#else
+        options.debugLevel = 1;
+#endif
+
+#ifdef LUAU_RUNTIME_TYPE_INFO_LEVEL
+        options.typeInfoLevel = LUAU_RUNTIME_TYPE_INFO_LEVEL;
+#else
+        options.typeInfoLevel = 0;
+#endif
+
+        std::cout << "Compiling source file (" << fileContent.size() << " bytes) from: " << inputPath.string()
+                  << " [Optimization: " << options.optimizationLevel
+                  << ", Debug: " << options.debugLevel
+                  << ", TypeInfo: " << options.typeInfoLevel << "]" << std::endl;
+
         bytecode = Luau::compile(fileContent, options);
     }
 
