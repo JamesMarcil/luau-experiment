@@ -5,10 +5,21 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Disable Luau CLI and test targets when building as a dependency
+set(LUAU_BUILD_CLI OFF CACHE BOOL "" FORCE)
+set(LUAU_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+
+add_subdirectory(extern/luau)
+
 add_executable(luau_experiment
     src/main.cpp
 )
 
 target_include_directories(luau_experiment PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+target_link_libraries(luau_experiment PRIVATE
+    Luau.VM
+    Luau.Compiler
 )
