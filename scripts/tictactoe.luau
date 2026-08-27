@@ -123,18 +123,22 @@ end
 local function getHumanMove(board: Board): number
     while true do
         local input = if readline then readline("Player 'X', choose your move (1-9): ") else nil
-        if not input or input == "" then
-            print("No input received. Exiting game.")
+        if not input then
+            print("No input stream available (EOF). Exiting game.")
             return 0
         end
 
-        local move = tonumber(input)
-        if not move or move < 1 or move > 9 or math.floor(move) ~= move then
-            print("Invalid input! Please enter a whole number between 1 and 9.")
-        elseif board[move] ~= " " then
-            print(string.format("Cell %d is already occupied! Choose an empty cell.", move))
-        else
-            return move
+        -- Trim whitespace and carriage returns
+        local trimmed = string.match(input, "^%s*(.-)%s*$")
+        if trimmed and trimmed ~= "" then
+            local move = tonumber(trimmed)
+            if not move or move < 1 or move > 9 or math.floor(move) ~= move then
+                print("Invalid input! Please enter a whole number between 1 and 9.")
+            elseif board[move] ~= " " then
+                print(string.format("Cell %d is already occupied! Choose an empty cell.", move))
+            else
+                return move
+            end
         end
     end
 end
