@@ -52,7 +52,38 @@
 *.x86_64
 *.hex
 
+# ==============================================================================
+# Lua / Luau Ecosystem .gitignore
+# ==============================================================================
+
+# Compiled Lua / Luau bytecode
+luac.out
+*.luac
+*.luauc
+
+# Luau analysis / profiling traces and stats
+trace.json
+stats.json
+
+# LuaRocks package manager files
+*.src.rock
+*.rock
+
+# Luau package manager / dependencies (e.g. Wally, Pesde, Foreman)
+wally.lock
+pesde.lock
+packages/
+Packages/
+_Index/
+.pesde/
+.foreman
+
+# Selene / Luacheck linter cache
+.luacheckcache
+
+# ==============================================================================
 # Build directories & Build tools
+# ==============================================================================
 build/
 Build/
 build-*/
