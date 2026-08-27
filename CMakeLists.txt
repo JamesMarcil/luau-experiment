@@ -58,12 +58,18 @@ target_link_libraries(luau_analyze PRIVATE
     Luau.Common
 )
 
-# Custom target to run Luau type checking on scripts
+# Find all Luau scripts in the scripts directory
+file(GLOB_RECURSE LUAU_SCRIPTS CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/scripts/*.luau"
+    "${CMAKE_CURRENT_SOURCE_DIR}/scripts/*.lua"
+)
+
+# Custom target to run Luau type checking on all scripts in scripts/
 add_custom_target(check_luau_types
-    COMMAND luau_analyze "${CMAKE_CURRENT_SOURCE_DIR}/scripts/main.luau"
-    DEPENDS luau_analyze "${CMAKE_CURRENT_SOURCE_DIR}/scripts/main.luau"
+    COMMAND luau_analyze "${CMAKE_CURRENT_SOURCE_DIR}/scripts"
+    DEPENDS luau_analyze ${LUAU_SCRIPTS}
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-    COMMENT "Running Luau static type checker on scripts..."
+    COMMENT "Running Luau static type checker on all scripts in scripts/..."
     VERBATIM
 )
 
