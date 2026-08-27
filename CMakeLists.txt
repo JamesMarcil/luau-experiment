@@ -34,6 +34,39 @@ target_link_libraries(luau_compile PRIVATE
     Luau.Common
 )
 
+# Add Luau type analyzer CLI target
+add_executable(luau_analyze
+    extern/luau/CLI/src/Analyze.cpp
+    extern/luau/CLI/src/AnalyzeRequirer.cpp
+    extern/luau/CLI/src/Coverage.cpp
+    extern/luau/CLI/src/FileUtils.cpp
+    extern/luau/CLI/src/Flags.cpp
+)
+target_include_directories(luau_analyze PRIVATE
+    extern/luau/CLI/include
+    extern/luau/Common/include
+    extern/luau/Ast/include
+    extern/luau/Analysis/include
+    extern/luau/Config/include
+    extern/luau/Require/include
+)
+target_link_libraries(luau_analyze PRIVATE
+    Luau.Analysis
+    Luau.Require
+    Luau.CLI.lib
+    Luau.Ast
+    Luau.Common
+)
+
+# Custom target to run Luau type checking on scripts
+add_custom_target(check_luau_types
+    COMMAND luau_analyze "${CMAKE_CURRENT_SOURCE_DIR}/scripts/main.luau"
+    DEPENDS luau_analyze "${CMAKE_CURRENT_SOURCE_DIR}/scripts/main.luau"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    COMMENT "Running Luau static type checker on scripts..."
+    VERBATIM
+)
+
 # Path for compiled bytecode output
 set(BYTECODE_OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/main.luauc")
 

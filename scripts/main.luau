@@ -23,7 +23,7 @@ print(string.format("Origin Point: (%d, %d)", origin.x, origin.y))
 print("\n=== 2. Generic Functions & Type Inference ===")
 local function map<T, U>(list: {T}, transform: (T) -> U): {U}
     local result: {U} = {}
-    for i, item in ipairs(list) do
+    for _, item in ipairs(list) do
         table.insert(result, transform(item))
     end
     return result
@@ -76,23 +76,18 @@ print("\n=== 7. Object-Oriented Programming (Metatables) ===")
 local Vector = {}
 Vector.__index = Vector
 
-type VectorImpl = {
-    x: number,
-    y: number,
-    magnitude: (self: VectorImpl) -> number,
-    add: (self: VectorImpl, other: VectorImpl) -> VectorImpl,
-}
+export type Vector = typeof(setmetatable({} :: { x: number, y: number }, Vector))
 
-function Vector.new(x: number, y: number): VectorImpl
-    local self = setmetatable({ x = x, y = y }, Vector)
-    return (self :: any) :: VectorImpl
+function Vector.new(x: number, y: number): Vector
+    local self = { x = x, y = y }
+    return setmetatable(self, Vector)
 end
 
-function Vector:magnitude(): number
+function Vector.magnitude(self: Vector): number
     return math.sqrt(self.x * self.x + self.y * self.y)
 end
 
-function Vector:add(other: VectorImpl): VectorImpl
+function Vector.add(self: Vector, other: Vector): Vector
     return Vector.new(self.x + other.x, self.y + other.y)
 end
 
@@ -102,8 +97,8 @@ local v3 = v1:add(v2)
 print(string.format("Vector v1 magnitude: %.1f", v1:magnitude()))
 print(string.format("Vector v1 + v2: (%d, %d)", v3.x, v3.y))
 
-print("\n=== 8. Generalized Iteration (pairs/ipairs omitted) ===")
-local inventory = { sword = 1, shield = 2, potion = 5 }
+print("\n=== 8. Generalized Iteration ===")
+local inventory: { [string]: number } = { sword = 1, shield = 2, potion = 5 }
 for item, count in inventory do
     print(string.format(" - %s: %d", item, count))
 end
