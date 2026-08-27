@@ -5,18 +5,64 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Disable Luau CLI and test targets when building as a dependency
+# Disable Luau CLI and tests when building as a dependency
 set(LUAU_BUILD_CLI OFF CACHE BOOL "" FORCE)
 set(LUAU_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 
 add_subdirectory(extern/luau)
 
+# Add Luau compiler CLI target directly
+add_executable(luau_compile
+    extern/luau/CLI/src/Compile.cpp
+    extern/luau/CLI/src/Coverage.cpp
+    extern/luau/CLI/src/FileUtils.cpp
+    extern/luau/CLI/src/Flags.cpp
+)
+target_include_directories(luau_compile PRIVATE
+    extern/luau/CLI/include
+    extern/luau/Common/include
+    extern/luau/Ast/include
+    extern/luau/Compiler/include
+    extern/luau/CodeGen/include
+    extern/luau/VM/include
+)
+target_link_libraries(luau_compile PRIVATE
+    Luau.Compiler
+    Luau.CodeGen
+    Luau.VM
+    Luau.Ast
+    Luau.Common
+)
+
+# Path for compiled bytecode output
+set(BYTECODE_OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/main.luauc")
+
+# Custom command to compile scripts/main.luau using luau_compile into bytecode
+add_custom_command(
+    OUTPUT "${BYTECODE_OUTPUT}"
+    COMMAND luau_compile --binary "${CMAKE_CURRENT_SOURCE_DIR}/scripts/main.luau" > "${BYTECODE_OUTPUT}"
+    DEPENDS luau_compile "${CMAKE_CURRENT_SOURCE_DIR}/scripts/main.luau"
+    VERBATIM
+    COMMENT "Compiling scripts/main.luau to bytecode..."
+)
+
+add_custom_target(compile_luau_scripts
+    DEPENDS "${BYTECODE_OUTPUT}"
+)
+
 add_executable(luau_experiment
     src/main.cpp
+    "${BYTECODE_OUTPUT}"
 )
+
+add_dependencies(luau_experiment compile_luau_scripts)
 
 target_include_directories(luau_experiment PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+target_compile_definitions(luau_experiment PRIVATE
+    DEFAULT_BYTECODE_PATH="${BYTECODE_OUTPUT}"
 )
 
 target_link_libraries(luau_experiment PRIVATE
