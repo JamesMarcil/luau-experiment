@@ -1,0 +1,19 @@
+{
+  "languageMode": "strict",
+  "lint": {
+    "LocalShadow": true,
+    "LocalUnused": true,
+    "FunctionUnused": true,
+    "ImportUnused": true,
+    "ImplicitReturn": true,
+    "UninitializedLocal": true,
+    "DuplicateFunction": true,
+    "DuplicateCondition": true,
+    "MisleadingAndOr": true,
+    "ComparisonPrecedence": true,
+    "TableOperations": true,
+    "FormatString": true,
+    "UnreachableCode": true
+  },
+  "lintErrors": true
+}

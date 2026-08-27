@@ -66,10 +66,10 @@ file(GLOB_RECURSE LUAU_SCRIPTS CONFIGURE_DEPENDS
 
 # Custom target to run Luau type checking on all scripts in scripts/
 add_custom_target(check_luau_types
-    COMMAND luau_analyze "${CMAKE_CURRENT_SOURCE_DIR}/scripts"
-    DEPENDS luau_analyze ${LUAU_SCRIPTS}
+    COMMAND luau_analyze --mode=strict --formatter=gnu "${CMAKE_CURRENT_SOURCE_DIR}/scripts"
+    DEPENDS luau_analyze ${LUAU_SCRIPTS} "${CMAKE_CURRENT_SOURCE_DIR}/.luaurc"
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-    COMMENT "Running Luau static type checker on all scripts in scripts/..."
+    COMMENT "Running Luau static type checker (strict mode) on all scripts in scripts/..."
     VERBATIM
 )
 
@@ -80,6 +80,16 @@ file(MAKE_DIRECTORY "${BYTECODE_DIR}")
 set(ALL_BYTECODE_OUTPUTS "")
 
 # Custom commands to compile each script in scripts/ into bytecode
+# In Debug: full debug symbols (-g2), standard optimization (-O1), type info (-t1)
+# In Release: maximum optimization (-O2), line info (-g1), type info (-t1)
+set(LUAU_COMPILE_FLAGS
+    "$<$<CONFIG:Debug>:-g2>"
+    "$<$<CONFIG:Debug>:-O1>"
+    "$<$<NOT:$<CONFIG:Debug>>:-g1>"
+    "$<$<NOT:$<CONFIG:Debug>>:-O2>"
+    "-t1"
+)
+
 foreach(SCRIPT_FILE ${LUAU_SCRIPTS})
     get_filename_component(SCRIPT_NAME_WE ${SCRIPT_FILE} NAME_WE)
     set(OUTPUT_BYTECODE "${BYTECODE_DIR}/${SCRIPT_NAME_WE}.luauc")
@@ -87,9 +97,10 @@ foreach(SCRIPT_FILE ${LUAU_SCRIPTS})
 
     add_custom_command(
         OUTPUT "${OUTPUT_BYTECODE}"
-        COMMAND luau_compile --binary "${SCRIPT_FILE}" > "${OUTPUT_BYTECODE}"
+        COMMAND luau_compile --binary ${LUAU_COMPILE_FLAGS} "${SCRIPT_FILE}" > "${OUTPUT_BYTECODE}"
         DEPENDS luau_compile "${SCRIPT_FILE}"
         VERBATIM
+        COMMAND_EXPAND_LISTS
         COMMENT "Compiling ${SCRIPT_FILE} to ${OUTPUT_BYTECODE}..."
     )
 endforeach()
